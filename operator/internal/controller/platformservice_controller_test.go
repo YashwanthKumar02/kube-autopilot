@@ -147,6 +147,8 @@ var _ = Describe("PlatformService controller", Ordered, func() {
 		}
 		Expect(alerts).To(ConsistOf("ErrorBudgetBurnFast", "ErrorBudgetBurnSlow", "LatencyP99High"))
 		Expect(rule.Spec.Groups[0].Rules).To(ContainElement(HaveField("Expr.StrVal", ContainSubstring("(14.4 * 0.005)"))))
+		Expect(rule.Spec.Groups[0].Rules).To(ContainElement(HaveField("Expr.StrVal", Equal("vector(0.995)"))))
+		Expect(rule.Spec.Groups[0].Rules).To(HaveLen(15))
 
 		ps = getPS(name)
 		Expect(ps.Status.ObservedGeneration).To(Equal(ps.Generation))

@@ -1,0 +1,14 @@
+# Self-service onboarding: this file is everything a team writes to get a service running
+# with probes, autoscaling, network policy, least-privilege identity and SLO alerts.
+apiVersion: platform.autopilot.dev/v1alpha1
+kind: PlatformService
+metadata:
+  name: checkout
+spec:
+  team: payments
+  image: kube-autopilot-demo-app:dev
+  port: 8080
+  replicas: 2
+  slo:
+    availabilityTarget: "99.5"
+    latencyP99Ms: 300

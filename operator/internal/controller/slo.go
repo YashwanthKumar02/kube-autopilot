@@ -45,6 +45,17 @@ func sloRules(ps *platformv1alpha1.PlatformService) monitoringv1.PrometheusRuleS
 	}
 
 	rules = append(rules,
+		// The targets as series, so dashboards can draw them and compute burn rates.
+		monitoringv1.Rule{
+			Record: "autopilot:slo_target:ratio",
+			Expr:   intstr.FromString(fmt.Sprintf("vector(%s)", strconv.FormatFloat(target/100, 'g', 6, 64))),
+			Labels: ids,
+		},
+		monitoringv1.Rule{
+			Record: "autopilot:latency_target_seconds",
+			Expr:   intstr.FromString(fmt.Sprintf("vector(%s)", strconv.FormatFloat(float64(ps.Spec.SLO.LatencyP99Ms)/1000, 'g', 6, 64))),
+			Labels: ids,
+		},
 		monitoringv1.Rule{
 			Record: "autopilot:error_budget_remaining:ratio",
 			Expr:   intstr.FromString(fmt.Sprintf(`1 - autopilot:sli_errors:ratio_rate30d{%s} / %s`, sel, budget)),

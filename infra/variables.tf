@@ -26,3 +26,9 @@ variable "kube_prometheus_stack_version" {
   type        = string
   default     = "95.0.0"
 }
+
+variable "metrics_server_version" {
+  description = "Pinned metrics-server chart version."
+  type        = string
+  default     = "3.14.0"
+}

@@ -18,3 +18,8 @@ variable "kube_prometheus_stack_version" {
   description = "Helm chart version of kube-prometheus-stack."
   type        = string
 }
+
+variable "metrics_server_version" {
+  description = "Helm chart version of metrics-server."
+  type        = string
+}

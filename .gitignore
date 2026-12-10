@@ -1,0 +1,9 @@
+# Terraform (keep .terraform.lock.hcl committed)
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+# Go
+bin/
+*.test
+cover.out

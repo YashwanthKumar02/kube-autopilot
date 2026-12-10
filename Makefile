@@ -42,11 +42,11 @@ deploy-mcp: ## build the read-only MCP triage server and run it in the cluster
 mcp-forward: ## expose the MCP server at http://localhost:8090/mcp (keep running; see .mcp.json)
 	kubectl -n kube-autopilot-mcp port-forward svc/mcp-server 8090:80
 
-demo-break: ## inject a failure scenario (SCENARIO=...)
-	@echo "demo-break: lands in M5"; exit 1
+demo-break: ## inject a failure: SCENARIO=bad-image|readiness|errors|oom
+	DEMO_IMG=$(DEMO_IMG) bash scripts/demo.sh break $(SCENARIO)
 
-demo-fix: ## undo the injected failure
-	@echo "demo-fix: lands in M5"; exit 1
+demo-fix: ## undo it: same SCENARIO
+	DEMO_IMG=$(DEMO_IMG) bash scripts/demo.sh fix $(SCENARIO)
 
 test: ## everything testable so far; each milestone appends its tests here
 	bash scripts/check-tools.sh

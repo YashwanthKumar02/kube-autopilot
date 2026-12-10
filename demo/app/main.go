@@ -38,6 +38,8 @@ var (
 type faults struct {
 	errorRate float64       // ERROR_RATE: fraction of requests answered with 500, 0..1
 	latency   time.Duration // LATENCY_MS: delay added to every request
+	notReady  bool          // FAIL_READINESS=true: /readyz answers 503
+	allocMB   int           // ALLOC_MB: memory allocated and held at startup
 }
 
 func faultsFromEnv(getenv func(string) string) (faults, error) {
@@ -56,7 +58,34 @@ func faultsFromEnv(getenv func(string) string) (faults, error) {
 		}
 		f.latency = time.Duration(ms) * time.Millisecond
 	}
+	if v := getenv("FAIL_READINESS"); v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return f, fmt.Errorf("FAIL_READINESS must be true or false, got %q", v)
+		}
+		f.notReady = b
+	}
+	if v := getenv("ALLOC_MB"); v != "" {
+		mb, err := strconv.Atoi(v)
+		if err != nil || mb < 0 {
+			return f, fmt.Errorf("ALLOC_MB must be a non-negative integer, got %q", v)
+		}
+		f.allocMB = mb
+	}
 	return f, nil
+}
+
+// ballast holds ALLOC_MB of memory for the life of the process.
+var ballast []byte
+
+// allocate writes to every page so the memory is really used (counted against the
+// container limit), not just reserved.
+func allocate(mb int) []byte {
+	b := make([]byte, mb<<20)
+	for i := 0; i < len(b); i += 4096 {
+		b[i] = 1
+	}
+	return b
 }
 
 // serve answers the service endpoint and records the two SLI metrics. random is injected
@@ -80,8 +109,14 @@ func newMux(f faults) *http.ServeMux {
 	ok := func(w http.ResponseWriter, _ *http.Request) { fmt.Fprintln(w, "ok") }
 	mux := http.NewServeMux()
 	mux.Handle("/", serve(f, rand.Float64))
-	mux.HandleFunc("/healthz", ok) // liveness: the process can answer at all
-	mux.HandleFunc("/readyz", ok)  // readiness: it can take traffic
+	mux.HandleFunc("/healthz", ok)                                           // liveness: the process can answer at all
+	mux.HandleFunc("/readyz", func(w http.ResponseWriter, r *http.Request) { // readiness: it can take traffic
+		if f.notReady {
+			http.Error(w, "not ready (FAIL_READINESS)", http.StatusServiceUnavailable)
+			return
+		}
+		ok(w, r)
+	})
 	mux.Handle("/metrics", promhttp.Handler())
 	return mux
 }
@@ -91,6 +126,8 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	log.Printf("allocating %d MiB", f.allocMB)
+	ballast = allocate(f.allocMB)
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8080"
@@ -107,7 +144,7 @@ func main() {
 		_ = srv.Shutdown(shutdown)
 	}()
 
-	log.Printf("listening on :%s, error rate %.2f, added latency %s", port, f.errorRate, f.latency)
+	log.Printf("listening on :%s, error rate %.2f, added latency %s, fail readiness %t", port, f.errorRate, f.latency, f.notReady)
 	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)
 	}

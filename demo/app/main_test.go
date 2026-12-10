@@ -22,7 +22,12 @@ func TestFaultsFromEnv(t *testing.T) {
 	if f, err := faultsFromEnv(env(nil)); err != nil || f != (faults{}) {
 		t.Fatalf("no env must mean no faults, got %+v, %v", f, err)
 	}
-	for _, bad := range []map[string]string{{"ERROR_RATE": "1.5"}, {"ERROR_RATE": "x"}, {"LATENCY_MS": "-1"}} {
+	f, err = faultsFromEnv(env(map[string]string{"FAIL_READINESS": "true", "ALLOC_MB": "200"}))
+	if err != nil || !f.notReady || f.allocMB != 200 {
+		t.Fatalf("got %+v, %v", f, err)
+	}
+	for _, bad := range []map[string]string{{"ERROR_RATE": "1.5"}, {"ERROR_RATE": "x"}, {"LATENCY_MS": "-1"},
+		{"FAIL_READINESS": "maybe"}, {"ALLOC_MB": "-5"}} {
 		if _, err := faultsFromEnv(env(bad)); err == nil {
 			t.Errorf("%v must be rejected", bad)
 		}
@@ -83,5 +88,21 @@ func TestMuxExposesProbesAndMetrics(t *testing.T) {
 		if !strings.Contains(string(body), name) {
 			t.Errorf("/metrics is missing %s", name)
 		}
+	}
+}
+
+func TestReadinessFault(t *testing.T) {
+	srv := httptest.NewServer(newMux(faults{notReady: true}))
+	defer srv.Close()
+	for path, want := range map[string]int{"/readyz": http.StatusServiceUnavailable, "/healthz": http.StatusOK} {
+		if res, err := http.Get(srv.URL + path); err != nil || res.StatusCode != want {
+			t.Errorf("GET %s: %v %v, want %d", path, res, err, want)
+		}
+	}
+}
+
+func TestAllocate(t *testing.T) {
+	if b := allocate(2); len(b) != 2<<20 || b[4096] != 1 {
+		t.Fatalf("len %d", len(b))
 	}
 }

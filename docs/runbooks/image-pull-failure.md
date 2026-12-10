@@ -1,6 +1,6 @@
 # Image pull failure (ErrImagePull / ImagePullBackOff)
 
-**Signal:** new pods stuck in `waiting=ErrImagePull` or `ImagePullBackOff`; Deployment shows unavailable replicas; PlatformService `Ready=False` after an image change.
+**Signal:** alert `PodsUnavailable`; new pods stuck in `waiting=ErrImagePull` or `ImagePullBackOff`; Deployment shows unavailable replicas; PlatformService `Ready=False` after an image change.
 
 **Meaning:** the kubelet can't download the image: wrong tag, wrong registry, missing credentials, or (on kind) an image never loaded with `kind load docker-image`.
 

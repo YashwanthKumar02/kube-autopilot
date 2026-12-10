@@ -1,6 +1,6 @@
 # Readiness probe failing (pods Running but not Ready)
 
-**Signal:** pods `Running` with `ready=false`; events `Unhealthy: Readiness probe failed`; fewer endpoints behind the Service; PlatformService `Ready=False`.
+**Signal:** alert `PodsUnavailable`; pods `Running` with `ready=false`; events `Unhealthy: Readiness probe failed`; fewer endpoints behind the Service; PlatformService `Ready=False`.
 
 **Meaning:** the app answers `/readyz` with an error or not at all, so Kubernetes stops sending it traffic. The container is not restarted (only liveness failures restart).
 

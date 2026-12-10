@@ -43,7 +43,7 @@ var promTemplates = map[string]string{
 	"latency_p99_seconds":    `autopilot:latency_p99_seconds:rate5m{%[1]s}`,
 	"request_rate_by_code":   `sum by (code) (rate(http_requests_total{%[1]s}[5m]))`,
 	"firing_alerts":          `ALERTS{alertstate="firing",namespace="%[2]s"}`,
-	"pod_restarts":           `kube_pod_container_status_restarts_total{namespace="%[2]s",pod=~"%[3]s-.*"}`,
+	"pod_restarts":           `kube_pod_container_status_restarts_total{namespace="%[2]s",pod=~"%[3]s-[a-z0-9]+-[a-z0-9]+"}`,
 }
 
 type triage struct {

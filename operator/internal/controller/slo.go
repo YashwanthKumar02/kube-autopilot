@@ -41,7 +41,7 @@ func sloRules(ps *platformv1alpha1.PlatformService) monitoringv1.PrometheusRuleS
 			sel, long, factor, budget, short)
 	}
 	alertLabels := func(severity string) map[string]string {
-		return map[string]string{"severity": severity, "team": ps.Spec.Team}
+		return map[string]string{"severity": severity, "team": ps.Spec.Team, "service": ps.Name}
 	}
 
 	rules = append(rules,
@@ -95,6 +95,29 @@ func sloRules(ps *platformv1alpha1.PlatformService) monitoringv1.PrometheusRuleS
 			Labels: alertLabels("ticket"),
 			Annotations: map[string]string{
 				"summary": fmt.Sprintf("%s p99 latency is above %dms", ps.Name, ps.Spec.SLO.LatencyP99Ms),
+			},
+		},
+		// Pod health from kube-state-metrics. The stock kube-prometheus alerts for this wait 15m;
+		// these fire in minutes. Pods of a Deployment are <name>-<replicaset hash>-<suffix>, so
+		// the regex can't match a service whose name merely starts with this one.
+		monitoringv1.Rule{
+			Alert: "PodsUnavailable",
+			Expr: intstr.FromString(fmt.Sprintf(`kube_deployment_status_replicas_unavailable{namespace=%q,deployment=%q} > 0`,
+				ps.Spec.Team, ps.Name)),
+			For:    ptr.To(monitoringv1.Duration("2m")),
+			Labels: alertLabels("ticket"),
+			Annotations: map[string]string{
+				"summary": fmt.Sprintf("%s has pods that are not available (image pull, failing readiness or crashing)", ps.Name),
+			},
+		},
+		monitoringv1.Rule{
+			Alert: "ContainerRestarting",
+			Expr: intstr.FromString(fmt.Sprintf(`sum(increase(kube_pod_container_status_restarts_total{namespace=%q,pod=~"%s-[a-z0-9]+-[a-z0-9]+"}[5m])) > 1`,
+				ps.Spec.Team, ps.Name)),
+			For:    ptr.To(monitoringv1.Duration("1m")),
+			Labels: alertLabels("ticket"),
+			Annotations: map[string]string{
+				"summary": fmt.Sprintf("%s containers are restarting (crash or OOMKilled)", ps.Name),
 			},
 		},
 	)

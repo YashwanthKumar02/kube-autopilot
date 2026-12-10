@@ -248,6 +248,12 @@ func TestSearchRunbooks(t *testing.T) {
 	if err != nil || !strings.HasPrefix(out, "=== oomkilled.md") {
 		t.Errorf("got %v %.80q", err, out)
 	}
+	// Every alert the operator creates must lead to at least one runbook.
+	for _, alert := range []string{"ErrorBudgetBurnFast", "ErrorBudgetBurnSlow", "LatencyP99High", "PodsUnavailable", "ContainerRestarting"} {
+		if out, _ := searchRunbooks("../docs/runbooks", alert); !strings.HasPrefix(out, "===") {
+			t.Errorf("no runbook for alert %s", alert)
+		}
+	}
 	out, _ = searchRunbooks("../docs/runbooks", "zzzqqq")
 	if !strings.HasPrefix(out, "No runbook matched") {
 		t.Errorf("got %.80q", out)

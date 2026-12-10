@@ -9,3 +9,6 @@ bin/
 cover.out
 # kubeconfig the kind provider writes next to the Terraform config (holds the cluster's client key)
 infra/*-config
+
+# Python
+__pycache__/

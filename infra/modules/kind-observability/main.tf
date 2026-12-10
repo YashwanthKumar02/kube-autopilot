@@ -11,10 +11,12 @@ resource "random_password" "grafana" {
 }
 
 resource "helm_release" "kube_prometheus_stack" {
-  name             = "kube-prometheus-stack"
-  repository       = "oci://ghcr.io/prometheus-community/charts" # the https repo's chart downloads timed out here
-  chart            = "kube-prometheus-stack"
-  version          = var.kube_prometheus_stack_version
+  name = "kube-prometheus-stack"
+  # Vendored (996 KB): the https repo's downloads timed out, and pulling from ghcr.io makes Helm
+  # call Docker's Windows credential helper, which failed intermittently from WSL even on
+  # `destroy`. Fetched with `helm pull oci://ghcr.io/prometheus-community/charts/kube-prometheus-stack`,
+  # sha256 c2fa36858aa8293a78658c43182de6f31a07b62f4298ee637a28e56b95529d60 (95.0.0).
+  chart            = "${path.module}/charts/kube-prometheus-stack-${var.kube_prometheus_stack_version}.tgz"
   namespace        = var.monitoring_namespace
   create_namespace = true
   values = [

@@ -1,6 +1,6 @@
 # OOMKilled container (memory limit exceeded)
 
-**Signal:** container `lastTerminated=OOMKilled exitCode=137`; restart count climbing; pods in `CrashLoopBackOff`; alert on restarts.
+**Signal:** container `lastTerminated=OOMKilled exitCode=137`; restart count climbing; pods in `CrashLoopBackOff`; alert `ContainerRestarting` (and often `PodsUnavailable`).
 
 **Meaning:** the container used more memory than its limit (`spec.resources.limits.memory` on the PlatformService, default 128Mi), and the kernel killed it.
 

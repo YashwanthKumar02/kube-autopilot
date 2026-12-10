@@ -1,0 +1,10 @@
+# Smoke-test service until the M3 sample app exists: http-echo answers 200 on every path,
+# so the /healthz and /readyz probes pass. Everything not set here comes from CRD defaults.
+apiVersion: platform.autopilot.dev/v1alpha1
+kind: PlatformService
+metadata:
+  name: echo
+spec:
+  team: demo
+  image: hashicorp/http-echo:1.0
+  port: 5678

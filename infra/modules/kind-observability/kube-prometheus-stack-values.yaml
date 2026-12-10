@@ -1,0 +1,21 @@
+# kube-prometheus-stack settings for a local kind cluster.
+
+prometheus:
+  prometheusSpec:
+    # By default Prometheus only loads rules/monitors labeled with this Helm release.
+    # The operator (M2) creates them in each team's namespace, so select them all.
+    ruleSelectorNilUsesHelmValues: false
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    retention: 2d
+
+# kind binds these control-plane components to localhost inside the node, so Prometheus
+# cannot scrape them and their TargetDown alerts would fire forever.
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeEtcd:
+  enabled: false
+kubeProxy:
+  enabled: false

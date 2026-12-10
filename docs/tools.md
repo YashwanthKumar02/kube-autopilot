@@ -31,7 +31,8 @@ sudo apt-get update && sudo apt-get install -y make git curl wget gnupg lsb-rele
 GO_VERSION=$(curl -s 'https://go.dev/VERSION?m=text' | head -1)
 curl -LO "https://go.dev/dl/${GO_VERSION}.linux-amd64.tar.gz"
 sudo rm -rf /usr/local/go && sudo tar -C /usr/local -xzf "${GO_VERSION}.linux-amd64.tar.gz" && rm "${GO_VERSION}.linux-amd64.tar.gz"
-echo 'export PATH=$PATH:/usr/local/go/bin:$HOME/go/bin' >> ~/.bashrc && source ~/.bashrc
+# ~/.profile, not ~/.bashrc: Ubuntu's .bashrc returns early for non-interactive shells (scripts, make)
+echo 'export PATH=$PATH:/usr/local/go/bin:$HOME/go/bin' >> ~/.profile && source ~/.profile
 
 # kubebuilder (official download URL)
 curl -L -o kubebuilder "https://go.kubebuilder.io/dl/latest/$(go env GOOS)/$(go env GOARCH)"

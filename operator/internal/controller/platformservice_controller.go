@@ -42,6 +42,8 @@ import (
 )
 
 const (
+	// portName names the container and Service port that probes and the ServiceMonitor use.
+	portName       = "http"
 	finalizerName  = "platform.autopilot.dev/team-namespace"
 	labelName      = "app.kubernetes.io/name"
 	labelManagedBy = "app.kubernetes.io/managed-by"
@@ -183,7 +185,7 @@ func (r *PlatformServiceReconciler) reconcileChildren(ctx context.Context, ps *p
 		}},
 		{dep, func() {
 			if dep.CreationTimestamp.IsZero() {
-				dep.Spec.Replicas = ptr.To(ps.Spec.Replicas) // only at creation; afterwards the HPA owns it
+				dep.Spec.Replicas = new(ps.Spec.Replicas) // only at creation; afterwards the HPA owns it
 			}
 			dep.Spec.Selector = &metav1.LabelSelector{MatchLabels: selector}
 			dep.Spec.Template.Labels = selector
@@ -195,7 +197,7 @@ func (r *PlatformServiceReconciler) reconcileChildren(ctx context.Context, ps *p
 			c := &pod.Containers[0]
 			c.Name = "app"
 			c.Image = ps.Spec.Image
-			c.Ports = []corev1.ContainerPort{{Name: "http", ContainerPort: port, Protocol: corev1.ProtocolTCP}}
+			c.Ports = []corev1.ContainerPort{{Name: portName, ContainerPort: port, Protocol: corev1.ProtocolTCP}}
 			c.Resources = ps.Spec.Resources
 			c.LivenessProbe = httpProbe("/healthz")
 			c.ReadinessProbe = httpProbe("/readyz")
@@ -203,12 +205,12 @@ func (r *PlatformServiceReconciler) reconcileChildren(ctx context.Context, ps *p
 		{svc, func() {
 			svc.Spec.Selector = selector
 			svc.Spec.Ports = []corev1.ServicePort{{
-				Name: "http", Port: port, TargetPort: intstr.FromString("http"), Protocol: corev1.ProtocolTCP,
+				Name: portName, Port: port, TargetPort: intstr.FromString(portName), Protocol: corev1.ProtocolTCP,
 			}}
 		}},
 		{hpa, func() {
 			hpa.Spec.ScaleTargetRef = autoscalingv2.CrossVersionObjectReference{APIVersion: "apps/v1", Kind: "Deployment", Name: name}
-			hpa.Spec.MinReplicas = ptr.To(ps.Spec.Replicas)
+			hpa.Spec.MinReplicas = new(ps.Spec.Replicas)
 			hpa.Spec.MaxReplicas = 3 * ps.Spec.Replicas
 			hpa.Spec.Metrics = []autoscalingv2.MetricSpec{{
 				Type: autoscalingv2.ResourceMetricSourceType,
@@ -224,12 +226,12 @@ func (r *PlatformServiceReconciler) reconcileChildren(ctx context.Context, ps *p
 			netpol.Spec.PodSelector = metav1.LabelSelector{MatchLabels: selector}
 			netpol.Spec.PolicyTypes = []networkingv1.PolicyType{networkingv1.PolicyTypeIngress}
 			netpol.Spec.Ingress = []networkingv1.NetworkPolicyIngressRule{{
-				Ports: []networkingv1.NetworkPolicyPort{{Protocol: ptr.To(corev1.ProtocolTCP), Port: ptr.To(intstr.FromInt32(port))}},
+				Ports: []networkingv1.NetworkPolicyPort{{Protocol: new(corev1.ProtocolTCP), Port: new(intstr.FromInt32(port))}},
 			}}
 		}},
 		{monitor, func() {
 			monitor.Spec.Selector = metav1.LabelSelector{MatchLabels: selector}
-			monitor.Spec.Endpoints = []monitoringv1.Endpoint{{Port: "http", Path: "/metrics", Interval: "15s"}}
+			monitor.Spec.Endpoints = []monitoringv1.Endpoint{{Port: portName, Path: "/metrics", Interval: "15s"}}
 		}},
 		{rule, func() { rule.Spec = sloRules(ps) }},
 	}
@@ -258,7 +260,7 @@ func (r *PlatformServiceReconciler) reconcileChildren(ctx context.Context, ps *p
 func httpProbe(path string) *corev1.Probe {
 	return &corev1.Probe{
 		ProbeHandler: corev1.ProbeHandler{HTTPGet: &corev1.HTTPGetAction{
-			Path: path, Port: intstr.FromString("http"), Scheme: corev1.URISchemeHTTP,
+			Path: path, Port: intstr.FromString(portName), Scheme: corev1.URISchemeHTTP,
 		}},
 		TimeoutSeconds: 1, PeriodSeconds: 10, SuccessThreshold: 1, FailureThreshold: 3,
 	}

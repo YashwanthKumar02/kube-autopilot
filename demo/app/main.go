@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime"
 	"strconv"
 	"syscall"
 	"time"
@@ -75,9 +76,6 @@ func faultsFromEnv(getenv func(string) string) (faults, error) {
 	return f, nil
 }
 
-// ballast holds ALLOC_MB of memory for the life of the process.
-var ballast []byte
-
 // allocate writes to every page so the memory is really used (counted against the
 // container limit), not just reserved.
 func allocate(mb int) []byte {
@@ -99,14 +97,14 @@ func serve(f faults, random func() float64) http.HandlerFunc {
 			code = http.StatusInternalServerError
 		}
 		w.WriteHeader(code)
-		fmt.Fprintln(w, http.StatusText(code))
+		_, _ = fmt.Fprintln(w, http.StatusText(code)) // client went away: nothing to do
 		requests.WithLabelValues(strconv.Itoa(code)).Inc()
 		duration.Observe(time.Since(start).Seconds())
 	}
 }
 
 func newMux(f faults) *http.ServeMux {
-	ok := func(w http.ResponseWriter, _ *http.Request) { fmt.Fprintln(w, "ok") }
+	ok := func(w http.ResponseWriter, _ *http.Request) { _, _ = fmt.Fprintln(w, "ok") }
 	mux := http.NewServeMux()
 	mux.Handle("/", serve(f, rand.Float64))
 	mux.HandleFunc("/healthz", ok)                                           // liveness: the process can answer at all
@@ -127,7 +125,8 @@ func main() {
 		log.Fatal(err)
 	}
 	log.Printf("allocating %d MiB", f.allocMB)
-	ballast = allocate(f.allocMB)
+	ballast := allocate(f.allocMB)
+	defer runtime.KeepAlive(ballast) // hold ALLOC_MB until exit; otherwise the GC may free it
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8080"

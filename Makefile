@@ -1,6 +1,6 @@
 # kube-autopilot: run every target from WSL2 Ubuntu (see docs/tools.md).
 SHELL := /bin/bash
-.PHONY: up down deploy-operator deploy-demo deploy-mcp mcp-forward demo-break demo-fix test
+.PHONY: lint up down deploy-operator deploy-demo deploy-mcp mcp-forward demo-break demo-fix test
 TF := terraform -chdir=infra
 CLUSTER ?= kube-autopilot
 # Not :latest: Kubernetes always pulls :latest images, and this one only exists inside kind.
@@ -47,6 +47,11 @@ demo-break: ## inject a failure: SCENARIO=bad-image|readiness|errors|oom
 
 demo-fix: ## undo it: same SCENARIO
 	DEMO_IMG=$(DEMO_IMG) bash scripts/demo.sh fix $(SCENARIO)
+
+lint: ## golangci-lint on all three Go modules (same as CI)
+	$(MAKE) -C operator lint
+	cd demo/app && ../../operator/bin/golangci-lint run --default=standard ./...
+	cd mcp-server && ../operator/bin/golangci-lint run --default=standard ./...
 
 test: ## everything testable so far; each milestone appends its tests here
 	bash scripts/check-tools.sh

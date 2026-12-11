@@ -6,12 +6,13 @@ import (
 
 	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
-	"k8s.io/utils/ptr"
 
 	platformv1alpha1 "github.com/Kaizoku-02/kube-autopilot/operator/api/v1alpha1"
 )
 
 // sloWindows are the rate windows the burn-rate alerts compare; 30d is the SLO period.
+const annotationSummary = "summary" // read by Alertmanager notification templates
+
 var sloWindows = []string{"5m", "30m", "1h", "2h", "6h", "1d", "3d", "30d"}
 
 // sloRules builds the recording rules (SLIs) and multi-window, multi-burn-rate alerts from the
@@ -71,30 +72,30 @@ func sloRules(ps *platformv1alpha1.PlatformService) monitoringv1.PrometheusRuleS
 		monitoringv1.Rule{
 			Alert:  "ErrorBudgetBurnFast",
 			Expr:   intstr.FromString(burn("14.4", "1h", "5m") + " or " + burn("6", "6h", "30m")),
-			For:    ptr.To(monitoringv1.Duration("2m")),
+			For:    new(monitoringv1.Duration("2m")),
 			Labels: alertLabels("page"),
 			Annotations: map[string]string{
-				"summary": fmt.Sprintf("%s is burning its error budget fast (SLO %s%%)", ps.Name, ps.Spec.SLO.AvailabilityTarget),
+				annotationSummary: fmt.Sprintf("%s is burning its error budget fast (SLO %s%%)", ps.Name, ps.Spec.SLO.AvailabilityTarget),
 			},
 		},
 		// Ticket: slower burns that would still spend the budget before the 30 days end.
 		monitoringv1.Rule{
 			Alert:  "ErrorBudgetBurnSlow",
 			Expr:   intstr.FromString(burn("3", "1d", "2h") + " or " + burn("1", "3d", "6h")),
-			For:    ptr.To(monitoringv1.Duration("15m")),
+			For:    new(monitoringv1.Duration("15m")),
 			Labels: alertLabels("ticket"),
 			Annotations: map[string]string{
-				"summary": fmt.Sprintf("%s is slowly burning its error budget (SLO %s%%)", ps.Name, ps.Spec.SLO.AvailabilityTarget),
+				annotationSummary: fmt.Sprintf("%s is slowly burning its error budget (SLO %s%%)", ps.Name, ps.Spec.SLO.AvailabilityTarget),
 			},
 		},
 		monitoringv1.Rule{
 			Alert: "LatencyP99High",
 			Expr: intstr.FromString(fmt.Sprintf(`autopilot:latency_p99_seconds:rate5m{%s} > %s`,
 				sel, strconv.FormatFloat(float64(ps.Spec.SLO.LatencyP99Ms)/1000, 'f', -1, 64))),
-			For:    ptr.To(monitoringv1.Duration("5m")),
+			For:    new(monitoringv1.Duration("5m")),
 			Labels: alertLabels("ticket"),
 			Annotations: map[string]string{
-				"summary": fmt.Sprintf("%s p99 latency is above %dms", ps.Name, ps.Spec.SLO.LatencyP99Ms),
+				annotationSummary: fmt.Sprintf("%s p99 latency is above %dms", ps.Name, ps.Spec.SLO.LatencyP99Ms),
 			},
 		},
 		// Pod health from kube-state-metrics. The stock kube-prometheus alerts for this wait 15m;
@@ -104,20 +105,20 @@ func sloRules(ps *platformv1alpha1.PlatformService) monitoringv1.PrometheusRuleS
 			Alert: "PodsUnavailable",
 			Expr: intstr.FromString(fmt.Sprintf(`kube_deployment_status_replicas_unavailable{namespace=%q,deployment=%q} > 0`,
 				ps.Spec.Team, ps.Name)),
-			For:    ptr.To(monitoringv1.Duration("2m")),
+			For:    new(monitoringv1.Duration("2m")),
 			Labels: alertLabels("ticket"),
 			Annotations: map[string]string{
-				"summary": fmt.Sprintf("%s has pods that are not available (image pull, failing readiness or crashing)", ps.Name),
+				annotationSummary: fmt.Sprintf("%s has pods that are not available (image pull, failing readiness or crashing)", ps.Name),
 			},
 		},
 		monitoringv1.Rule{
 			Alert: "ContainerRestarting",
 			Expr: intstr.FromString(fmt.Sprintf(`sum(increase(kube_pod_container_status_restarts_total{namespace=%q,pod=~"%s-[a-z0-9]+-[a-z0-9]+"}[5m])) > 1`,
 				ps.Spec.Team, ps.Name)),
-			For:    ptr.To(monitoringv1.Duration("1m")),
+			For:    new(monitoringv1.Duration("1m")),
 			Labels: alertLabels("ticket"),
 			Annotations: map[string]string{
-				"summary": fmt.Sprintf("%s containers are restarting (crash or OOMKilled)", ps.Name),
+				annotationSummary: fmt.Sprintf("%s containers are restarting (crash or OOMKilled)", ps.Name),
 			},
 		},
 	)

@@ -1,6 +1,12 @@
 name: ci
 on: [push, pull_request]
 
+permissions:
+  contents: read
+
+env:
+  GOLANGCI_LINT_VERSION: v2.16.0 # keep in step with operator/Makefile and operator/.custom-gcl.yml
+
 jobs:
   terraform:
     runs-on: ubuntu-latest
@@ -15,3 +21,49 @@ jobs:
       - run: terraform fmt -check -recursive
       - run: terraform init -backend=false -input=false
       - run: terraform validate
+
+  operator:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: operator
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: operator/go.mod
+          cache-dependency-path: operator/go.sum
+      # Regenerates CRDs/RBAC, then runs the controller tests against envtest (real API server + etcd).
+      - run: make test
+      - name: fail if generated files are out of date
+        run: git diff --exit-code
+      # Builds golangci-lint with the logcheck plugin from .custom-gcl.yml.
+      - run: make lint
+
+  go-modules:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        module: [demo/app, mcp-server]
+    defaults:
+      run:
+        working-directory: ${{ matrix.module }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: ${{ matrix.module }}/go.mod
+          cache-dependency-path: ${{ matrix.module }}/go.sum
+      - run: go vet ./...
+      - run: go test -race ./...
+      - run: go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@${{ env.GOLANGCI_LINT_VERSION }} run --default=standard ./...
+
+  images:
+    needs: [operator, go-modules]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      # Built only, never pushed: proves each Dockerfile still builds.
+      - run: docker build -t kube-autopilot-operator:ci operator
+      - run: docker build -t kube-autopilot-demo-app:ci demo/app
+      - run: docker build -f mcp-server/Dockerfile -t kube-autopilot-mcp:ci .
